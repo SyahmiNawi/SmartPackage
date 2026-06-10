@@ -1,4 +1,6 @@
 <script setup>
+definePageMeta({ ssr: false });
+
 const {
   lockers,
   agents,
