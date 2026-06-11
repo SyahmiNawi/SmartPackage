@@ -22,6 +22,11 @@ router.post('/', (req, res, next) => {
     }
 
     const added = lockerService.addLockers({ small, medium, large });
+
+    // Newly added lockers may satisfy agents waiting in the pending queue.
+    const { AgentService } = require('../services/AgentService');
+    new AgentService(store, lockerService).assignPendingAgents();
+
     res.status(201).json(added);
   } catch (err) {
     next(err);

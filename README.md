@@ -8,22 +8,52 @@ Storage charges accrue over simulated days.
 
 ## Tech Stack
 
-| Layer    | Technology                    |
-|----------|-------------------------------|
-| Backend  | Node.js 18+, Express 4        |
-| Frontend | Nuxt 3, Vue 3, Tailwind CSS   |
-| Tests    | Jest 29, Supertest            |
-| State    | In-memory (resets on restart) |
+| Layer    | Technology                              |
+|----------|-----------------------------------------|
+| Backend  | Node.js, Express 4                       |
+| Frontend | Nuxt 3, Vue 3, Tailwind CSS             |
+| Tests    | Jest 29, Supertest                       |
+| Tooling  | nodemon, concurrently                    |
+| State    | In-memory (resets on restart)            |
+
+---
+
+## Environment Requirements
+
+| Requirement | Version | Notes |
+|-------------|---------|-------|
+| Node.js     | 18 LTS or newer (tested on Node 22) | Required runtime for both apps |
+| npm         | 9 or newer | Ships with Node 18+ |
+| OS          | macOS, Linux, or Windows | Cross-platform; no native deps |
+
+Two local ports must be free:
+
+| Port | Service  |
+|------|----------|
+| 3000 | Frontend (Nuxt) |
+| 3001 | Backend (Express API) |
+
+The frontend reads the backend URL from the `API_BASE` env var (defaults to
+`http://localhost:3001/api`). To override, create `frontend/.env`:
+
+```bash
+API_BASE=http://localhost:3001/api
+```
 
 ---
 
 ## How to Run
 
-### Prerequisites
-- Node.js 18+
-- npm 9+
+### 0. Clone the repository
+
+```bash
+git clone https://github.com/SyahmiNawi/SmartPackage.git
+cd SmartPackage
+```
 
 ### 1. Install all dependencies
+
+Installs the root, backend, and frontend packages in one step:
 
 ```bash
 npm run install:all
@@ -94,7 +124,12 @@ Chosen over SQLite/PostgreSQL for zero-setup reviewability. A `POST /api/simulat
 Business logic lives in `LockerService` and `AgentService`, not in route handlers. Routes are thin — they validate input and delegate. This makes unit testing services possible without an HTTP layer.
 
 ### FIFO queue for concurrency
-Node.js is single-threaded so there are no real data races with in-memory operations. The queue handles the *logical* concurrency requirement: when multiple agents spawn simultaneously and lockers are scarce, agents are served in arrival order. When a locker is freed, `_processPendingQueue` auto-assigns the first compatible waiting agent.
+Node.js is single-threaded so there are no real data races with in-memory operations. The queue handles the *logical* concurrency requirement: when multiple agents spawn simultaneously and lockers are scarce, agents are served in arrival order. The queue is drained automatically in two situations:
+
+- **A locker is freed** (a customer retrieves their package) — `_processPendingQueue` assigns the first compatible waiting agent to that freed locker.
+- **New lockers are added** — `assignPendingAgents` walks the queue in FIFO order and deposits every waiting package that fits a newly available locker, leaving any that still don't fit queued.
+
+In both cases a package can be deposited into a larger locker if no exact-size match is free.
 
 ### Smallest-locker-first assignment
 `LockerService.findBestLocker` iterates size tiers from `packageSize` upward (`small → medium → large`). A small package can be stored in a medium or large locker if no small is available — but the system always tries the smallest fitting option first.

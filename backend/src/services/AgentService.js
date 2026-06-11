@@ -114,6 +114,38 @@ class AgentService {
     return { package: pkg, customer, charge, lockerId };
   }
 
+  /**
+   * Drains the pending queue against whatever lockers are currently available.
+   * Called after new lockers are added so that waiting deliveries are deposited
+   * automatically. Agents are processed in FIFO order; each is assigned the best
+   * available locker that fits, and any that still don't fit stay queued.
+   *
+   * @returns {object[]} agents that were assigned
+   */
+  assignPendingAgents() {
+    const assigned = [];
+    const stillPending = [];
+
+    for (const agentId of this.store.pendingQueue) {
+      const agent = this.store.agents.get(agentId);
+      if (!agent) continue; // drop stale ids
+
+      const locker = this.lockerService.findBestLocker(agent.packageSize);
+      if (!locker) {
+        stillPending.push(agentId);
+        continue;
+      }
+
+      const pkg = this.store.packages.get(agent.packageId);
+      const customer = this.store.customers.get(agent.customerId);
+      this._assignLocker(agent, pkg, customer, locker);
+      assigned.push(agent);
+    }
+
+    this.store.pendingQueue = stillPending;
+    return assigned;
+  }
+
   getAllAgents() {
     return [...this.store.agents.values()];
   }

@@ -16,4 +16,7 @@
   },
   "devDependencies": {
     "jest": "^29.7.0",
-    "nodemon": "^
+    "nodemon": "^3.0.3",
+    "supertest": "^6.3.4"
+  }
+}

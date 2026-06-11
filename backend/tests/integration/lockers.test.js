@@ -41,6 +41,20 @@ describe('Lockers API', () => {
       expect(ids).toContain('S-001');
       expect(ids).toContain('S-002');
     });
+
+    it('auto-deposits a pending agent when a fitting locker is added later', async () => {
+      // Spawn with no lockers → agent is pending
+      await request(app).post('/api/agents/spawn').send({ count: 1, packageSize: 'small' });
+      let agents = (await request(app).get('/api/agents')).body;
+      expect(agents[0].status).toBe('pending');
+
+      // Add a suitable locker
+      await request(app).post('/api/lockers').send({ small: 1 });
+
+      agents = (await request(app).get('/api/agents')).body;
+      expect(agents[0].status).toBe('stored');
+      expect(agents[0].lockerId).toBe('S-001');
+    });
   });
 
   // ── DELETE /api/lockers/:id ─────────────────────────────────────────────────

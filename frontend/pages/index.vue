@@ -1,5 +1,5 @@
 <script setup>
-definePageMeta({ ssr: false });
+import { useAppStore } from '~/composables/useAppStore';
 
 const {
   lockers,
@@ -63,8 +63,17 @@ async function handleSpawnAgents({ count, packageSize }) {
 }
 
 function openRetrieveModal(source) {
-  // source is either a locker object or a customer object
-  const lockerId = source.lockerId ?? source.id;
+  // source is either a locker (from LockerCard) or a customer (from CustomerSidebar).
+  // A customer has no lockerId of its own — it references a package that holds it.
+  const lockerId =
+    source.packageId !== undefined
+      ? packages.value.find((p) => p.id === source.packageId)?.lockerId
+      : source.id;
+
+  if (!lockerId) {
+    showToast('No package is currently stored for this customer.', 'error');
+    return;
+  }
   retrieveTarget.value = { lockerId };
 }
 

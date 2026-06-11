@@ -148,4 +148,59 @@ describe('AgentService', () => {
       expect(store.agents.get(pendingLarge.id).status).toBe('stored');
     });
   });
+
+  // ── assignPendingAgents ─────────────────────────────────────────────────────
+  describe('assignPendingAgents', () => {
+    it('deposits a queued agent once a fitting locker is added', () => {
+      // No lockers yet → agent goes pending
+      const [agent] = agentService.spawnAgents(1, 'small');
+      expect(agent.status).toBe('pending');
+
+      lockerService.addLockers({ small: 1 });
+      const assigned = agentService.assignPendingAgents();
+
+      expect(assigned).toHaveLength(1);
+      const updated = store.agents.get(agent.id);
+      expect(updated.status).toBe('stored');
+      expect(updated.lockerId).not.toBeNull();
+      expect(store.pendingQueue).toHaveLength(0);
+    });
+
+    it('keeps an agent pending when the added locker is too small', () => {
+      const [agent] = agentService.spawnAgents(1, 'large');
+      lockerService.addLockers({ small: 1 });
+
+      const assigned = agentService.assignPendingAgents();
+
+      expect(assigned).toHaveLength(0);
+      expect(store.agents.get(agent.id).status).toBe('pending');
+      expect(store.pendingQueue).toContain(agent.id);
+    });
+
+    it('drains the queue in FIFO order and leaves unfittable agents queued', () => {
+      const [first] = agentService.spawnAgents(1, 'small');
+      const [second] = agentService.spawnAgents(1, 'large');
+      const [third] = agentService.spawnAgents(1, 'small');
+
+      // Only one small locker becomes available — the earliest small agent wins it
+      lockerService.addLockers({ small: 1 });
+      agentService.assignPendingAgents();
+
+      expect(store.agents.get(first.id).status).toBe('stored');
+      expect(store.agents.get(second.id).status).toBe('pending'); // large, no fit
+      expect(store.agents.get(third.id).status).toBe('pending');  // small locker taken
+      expect(store.pendingQueue).toEqual([second.id, third.id]);
+    });
+
+    it('assigns a queued small package to a newly added larger locker', () => {
+      const [agent] = agentService.spawnAgents(1, 'small');
+      lockerService.addLockers({ large: 1 });
+
+      agentService.assignPendingAgents();
+
+      const updated = store.agents.get(agent.id);
+      expect(updated.status).toBe('stored');
+      expect(store.lockers.get(updated.lockerId).size).toBe('large');
+    });
+  });
 });
